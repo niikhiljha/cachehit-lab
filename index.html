@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CacheHit Lab — Will a semantic cache actually save you money?</title>
+<meta name="description" content="Simulate a semantic cache for your LLM app: real savings after embedding costs, wrong answers served from cache, latency, and the threshold that makes it pay.">
+<style>
+:root{--bg:#0b1020;--card:#141a30;--card2:#1a2140;--line:#2a3358;--text:#eef1ff;--muted:#a7b0d8;--accent:#6ee7a8;--accent2:#7dd3fc;--warn:#fbbf24;--bad:#fb7185;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1e2a5a 0,transparent 60%),var(--bg);color:var(--text);line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 18px 60px}
+header{text-align:center;padding:26px 0 8px}
+.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:13px;color:var(--accent2);background:rgba(125,211,252,.08)}
+h1{font-size:clamp(30px,5.4vw,52px);line-height:1.12;margin:16px 0 10px;letter-spacing:-.02em}
+h1 .grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);max-width:780px;margin:0 auto;font-size:17px}
+.presets{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:24px 0 6px}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);padding:9px 16px;transition:.15s}
+button:hover{border-color:var(--accent2);transform:translateY(-1px)}
+button.primary{background:linear-gradient(90deg,#14532d,#0c4a6e);border-color:var(--accent);font-weight:600}
+button.active{border-color:var(--accent);color:var(--accent)}
+.grid{display:grid;grid-template-columns:400px 1fr;gap:18px;margin-top:18px;align-items:start}
+.grid>*{min-width:0}
+.card{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.card h2{margin:0 0 4px;font-size:18px}
+.card .hint{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+label{display:block;font-size:14px;margin:14px 0 4px}
+label .val{float:right;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;background:#0d1330;border:1px solid var(--line);border-radius:9px;color:var(--text);padding:9px 11px;font:inherit}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hero{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+.stat .n{font-size:clamp(19px,2.8vw,29px);font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat .l{color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.stat.good .n{color:var(--accent)}
+.stat.bad .n{color:var(--bad)}
+.thr-big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.thr-big .big{font-size:44px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1}
+.rec{margin-top:14px;border:1px solid var(--accent);background:rgba(110,231,168,.07);border-radius:14px;padding:16px 18px}
+.rec.warn{border-color:var(--warn);background:rgba(251,191,36,.07)}
+.rec.bad{border-color:var(--bad);background:rgba(251,113,133,.07)}
+.rec b{color:var(--accent)}
+.rec.warn b{color:var(--warn)}
+.rec.bad b{color:var(--bad)}
+.detail{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:12px;font-size:14px}
+.detail div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:4px 0}
+.detail span{color:var(--muted)}
+.detail b{color:var(--text);font-variant-numeric:tabular-nums;text-align:right}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:rgba(125,211,252,.06)}
+tr.best td{background:rgba(110,231,168,.09)}
+tr.chosen td{background:rgba(125,211,252,.13)}
+tr.chosen.best td{background:rgba(110,231,168,.16)}
+.pill{display:inline-block;font-size:11px;border-radius:999px;padding:1px 9px;border:1px solid var(--accent);color:var(--accent);margin-left:6px;vertical-align:middle}
+.pill.blue{border-color:var(--accent2);color:var(--accent2)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.note{color:var(--muted);font-size:13.5px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:22px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+canvas{width:100%;height:260px;display:block}
+#crossResult{margin-top:12px;font-size:14px;display:none}
+#crossResult.show{display:block}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);background:#052e16;border:1px solid var(--accent);color:#dcfce7;padding:11px 20px;border-radius:12px;transition:.3s;z-index:9;max-width:92vw;text-align:center}
+#toast.show{transform:translateX(-50%)}
+footer{text-align:center;color:var(--muted);margin-top:36px;font-size:14px}
+footer a{color:var(--accent2)}
+.scrollx{overflow-x:auto}
+code{background:#0d1330;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.hero{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.hero{grid-template-columns:1fr 1fr}.detail{grid-template-columns:1fr}.wrap{padding:18px 12px 44px}.card{padding:16px}.thr-big .big{font-size:36px}canvas{height:220px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="badge">LLM cost engineering · semantic cache simulator</span>
+  <h1>Will a semantic cache <span class="grad">actually save you money</span> — or quietly serve wrong answers?</h1>
+  <p class="sub">A semantic cache answers near-duplicate questions from memory instead of calling the LLM. Set the similarity bar too low and strangers get each other's answers. Put your traffic in and see the real trade-off: savings, wrong answers, latency.</p>
+  <div class="presets" id="presets"></div>
+</header>
+
+<div class="grid">
+  <section class="card" aria-label="Your traffic">
+    <h2>1 · Your traffic</h2>
+    <p class="hint">Drag anything — every number on the right updates instantly.</p>
+    <div class="row2">
+      <div><label for="in_queries_per_day">Queries / day</label><input type="number" id="in_queries_per_day" min="1" max="1000000000" step="100"></div>
+      <div><label for="in_max_false_hit_pct">Wrong-answer ceiling (% of queries)</label><input type="number" id="in_max_false_hit_pct" min="0" max="100" step="0.05"></div>
+    </div>
+    <label for="in_repeat_share_pct">Near-duplicate queries <span class="val" id="val_repeat_share_pct"></span></label>
+    <input type="range" id="in_repeat_share_pct" min="0" max="95" step="1">
+    <p class="note">Share of queries that are basically the same question someone already asked. This is the number that decides whether a cache can pay at all.</p>
+
+    <h2 style="margin-top:22px">2 · How similar are questions?</h2>
+    <p class="hint">Similarity runs 0–1. True repeats should score high; unrelated questions should score low. The overlap between the two is where wrong answers come from.</p>
+    <label for="in_repeat_sim_mean">True repeat similarity (typical) <span class="val" id="val_repeat_sim_mean"></span></label>
+    <input type="range" id="in_repeat_sim_mean" min="0.70" max="0.99" step="0.005">
+    <label for="in_repeat_sim_sd">True repeat spread <span class="val" id="val_repeat_sim_sd"></span></label>
+    <input type="range" id="in_repeat_sim_sd" min="0.01" max="0.15" step="0.005">
+    <label for="in_other_sim_mean">Unrelated question similarity (typical) <span class="val" id="val_other_sim_mean"></span></label>
+    <input type="range" id="in_other_sim_mean" min="0.30" max="0.85" step="0.005">
+    <label for="in_other_sim_sd">Unrelated spread <span class="val" id="val_other_sim_sd"></span></label>
+    <input type="range" id="in_other_sim_sd" min="0.01" max="0.15" step="0.005">
+
+    <h2 style="margin-top:22px">3 · Cache setup</h2>
+    <p class="hint">A repeat only hits if the original answer is still in the cache. Coverage is approximated as <code>min(1, entries ÷ topics/day) × (1 − e<sup>−TTL/24h</sup>)</code>.</p>
+    <div class="row2">
+      <div><label for="in_cache_entries">Cache entries kept</label><input type="number" id="in_cache_entries" min="0" max="100000000" step="100"></div>
+      <div><label for="in_unique_topics_per_day">Distinct topics / day</label><input type="number" id="in_unique_topics_per_day" min="1" max="100000000" step="100"></div>
+      <div><label for="in_ttl_hours">Entry lifetime, TTL (hours)</label><input type="number" id="in_ttl_hours" min="0" max="8760" step="1"></div>
+      <div><label>Effective coverage</label><input type="number" id="coverageOut" readonly tabindex="-1" aria-label="Effective coverage percent"></div>
+    </div>
+
+    <h2 style="margin-top:22px">4 · Costs &amp; latency</h2>
+    <p class="hint">You pay the embedding cost on <b>every</b> query, hit or miss — that is the lookup. A wrong answer costs whatever a bad answer costs you: a refund, a support ticket, a lost user.</p>
+    <div class="row2">
+      <div><label for="in_llm_cost_per_query_usd">LLM cost / query ($)</label><input type="number" id="in_llm_cost_per_query_usd" min="0" max="100" step="0.001"></div>
+      <div><label for="in_embed_cost_per_query_usd">Embedding cost / query ($)</label><input type="number" id="in_embed_cost_per_query_usd" min="0" max="10" step="0.0001"></div>
+      <div><label for="in_wrong_answer_penalty_usd">Cost of one wrong answer ($)</label><input type="number" id="in_wrong_answer_penalty_usd" min="0" max="1000000" step="0.1"></div>
+      <div><label for="in_llm_latency_s">LLM latency, avg (s)</label><input type="number" id="in_llm_latency_s" min="0" max="600" step="0.1"></div>
+      <div><label for="in_cache_latency_ms">Cache hit latency (ms)</label><input type="number" id="in_cache_latency_ms" min="0" max="10000" step="5"></div>
+      <div><label for="in_embed_latency_ms">Embedding latency (ms, every query)</label><input type="number" id="in_embed_latency_ms" min="0" max="10000" step="5"></div>
+    </div>
+  </section>
+
+  <div>
+    <section class="card">
+      <h2>The one knob that matters: similarity threshold</h2>
+      <p class="hint">Serve the cached answer only if the new question is at least this similar to a cached one. Lower = more hits, more wrong answers.</p>
+      <div class="thr-big"><span class="big" id="thrBig">0.900</span><span class="note" id="thrNote"></span></div>
+      <input type="range" id="in_threshold" min="0.70" max="0.99" step="0.005" aria-label="Similarity threshold">
+      <div class="actions"><button id="btnUseRecommended" type="button">Use recommended threshold</button></div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <div class="hero">
+        <div class="stat good" id="statNet"><div class="n" id="sNetMonth">–</div><div class="l">Net value / month</div></div>
+        <div class="stat"><div class="n" id="sHitRate">–</div><div class="l">Cache hit rate</div></div>
+        <div class="stat" id="statWrong"><div class="n" id="sWrong">–</div><div class="l">Wrong answers / day</div></div>
+        <div class="stat"><div class="n" id="sLatency">–</div><div class="l">Avg latency</div></div>
+      </div>
+      <div class="rec" id="recBox"></div>
+      <div class="detail" id="detailBox"></div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <h2>Every threshold, side by side</h2>
+      <p class="hint">Net value per day (green, left) against wrong answers as % of queries (red, right). The blue line is your threshold; the dot is the recommendation.</p>
+      <div class="legend">
+        <span><i style="background:#6ee7a8"></i>Net value / day</span>
+        <span><i style="background:#fb7185"></i>Wrong answers %</span>
+        <span><i style="background:#7dd3fc"></i>Your threshold</span>
+      </div>
+      <canvas id="chart" aria-label="Chart of net value and wrong answers versus threshold"></canvas>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <h2>Threshold sweep</h2>
+      <p class="hint">Click any row to try that threshold.</p>
+      <div class="scrollx"><table id="sweepTable">
+        <thead><tr><th>Threshold</th><th>Hit rate</th><th>Wrong / day</th><th>Wrong %</th><th>Saves / day</th><th>Net / day</th><th>Net / month</th><th>Avg latency</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <h2>Check it &amp; take it with you</h2>
+      <p class="hint">The same maths runs on the server. Cross-check proves the browser and server agree on your exact inputs.</p>
+      <div class="actions">
+        <button id="btnCrossCheck" type="button" class="primary">Cross-check on server</button>
+        <button id="btnCopyReport" type="button">Copy report</button>
+        <button id="btnShare" type="button">Copy share link</button>
+        <button id="btnJson" type="button">Download JSON</button>
+        <button id="btnCsv" type="button">Download CSV (sweep)</button>
+        <button id="btnMd" type="button">Download Markdown report</button>
+      </div>
+      <div id="crossResult" role="status"></div>
+    </section>
+  </div>
+</div>
+
+<section class="card" style="margin-top:18px">
+  <h2>How the maths works — and its honest limits</h2>
+  <p class="note">Every query pays the embedding cost for the lookup. A true repeat hits with probability <code>coverage × P(similarity ≥ threshold)</code>, where similarity is modelled as a normal distribution around the typical values you set. An unrelated question hits the same way against its own, lower distribution — and that hit is a wrong answer, charged at your penalty. Savings are the LLM calls avoided minus embedding spend; net value subtracts the wrong-answer bill. The recommendation is the threshold with the best net value that keeps wrong answers inside your ceiling.</p>
+  <p class="note">Limits: real similarity distributions are not perfectly normal, coverage is the approximation shown in the cache setup, and one penalty number cannot capture every kind of harm. Treat this as a sizing tool before you build — then measure your own similarity distributions from real traffic and plug them in.</p>
+</section>
+
+<footer>
+  Built by <b>Nikhil Kumar Jha</b>, Software Engineer ·
+  <a href="https://github.com/niikhiljha/cachehit-lab">Source on GitHub</a> ·
+  <a href="https://github.com/niikhiljha">github.com/niikhiljha</a>
+</footer>
+</div>
+<div id="toast" role="status"></div>
+<script id="engine">
+"use strict";
+/* CacheHit Lab engine — identical maths to backend/engine.py and
+   api/simulate.py. Pure functions only, no DOM, so it can be extracted
+   and tested headlessly. */
+var DEFAULTS = {
+  queries_per_day: 20000, repeat_share_pct: 55,
+  repeat_sim_mean: 0.93, repeat_sim_sd: 0.04,
+  other_sim_mean: 0.55, other_sim_sd: 0.08,
+  threshold: 0.90, cache_entries: 5000, unique_topics_per_day: 3000,
+  ttl_hours: 72, llm_cost_per_query_usd: 0.01,
+  embed_cost_per_query_usd: 0.0002, wrong_answer_penalty_usd: 0.50,
+  llm_latency_s: 2.5, cache_latency_ms: 40, embed_latency_ms: 30,
+  max_false_hit_pct: 1.0
+};
+var PRESETS = {
+  support_faq: { label: "Support FAQ bot" },
+  coding_assistant: { label: "Coding assistant",
+    queries_per_day: 50000, repeat_share_pct: 30,
+    repeat_sim_mean: 0.92, repeat_sim_sd: 0.05,
+    other_sim_mean: 0.60, other_sim_sd: 0.09,
+    threshold: 0.92, cache_entries: 20000, unique_topics_per_day: 15000,
+    ttl_hours: 24, llm_cost_per_query_usd: 0.08,
+    embed_cost_per_query_usd: 0.0005, wrong_answer_penalty_usd: 5.0,
+    llm_latency_s: 6.0, cache_latency_ms: 50, embed_latency_ms: 35,
+    max_false_hit_pct: 0.5 },
+  legal_research: { label: "Legal research",
+    queries_per_day: 3000, repeat_share_pct: 12,
+    repeat_sim_mean: 0.94, repeat_sim_sd: 0.03,
+    other_sim_mean: 0.62, other_sim_sd: 0.07,
+    threshold: 0.95, cache_entries: 8000, unique_topics_per_day: 2500,
+    ttl_hours: 168, llm_cost_per_query_usd: 0.15,
+    embed_cost_per_query_usd: 0.001, wrong_answer_penalty_usd: 250.0,
+    llm_latency_s: 8.0, cache_latency_ms: 60, embed_latency_ms: 40,
+    max_false_hit_pct: 0.05 },
+  ecommerce_search: { label: "E-commerce search",
+    queries_per_day: 2000000, repeat_share_pct: 70,
+    repeat_sim_mean: 0.90, repeat_sim_sd: 0.06,
+    other_sim_mean: 0.50, other_sim_sd: 0.10,
+    threshold: 0.85, cache_entries: 100000, unique_topics_per_day: 60000,
+    ttl_hours: 12, llm_cost_per_query_usd: 0.004,
+    embed_cost_per_query_usd: 0.0001, wrong_answer_penalty_usd: 0.20,
+    llm_latency_s: 1.2, cache_latency_ms: 25, embed_latency_ms: 20,
+    max_false_hit_pct: 2.0 }
+};
+function erf(x) {
+  /* Near machine precision: Taylor series for |x| < 2.2, continued
+     fraction for erfc beyond that. Agrees with Python math.erf to
+     ~1e-12, including in the far tails where false-hit rates live. */
+  var sign = x < 0 ? -1 : 1;
+  x = Math.abs(x);
+  if (x < 2.2) {
+    var sum = 0, term = x, n = 0;
+    while (Math.abs(term) > 1e-17 && n < 200) {
+      sum += term / (2 * n + 1);
+      n++;
+      term *= -x * x / n;
+    }
+    return sign * (2 / Math.sqrt(Math.PI)) * sum;
+  }
+  return sign * (1 - erfcCF(x));
+}
+function erfcCF(x) {
+  /* Continued fraction (modified Lentz) for erfc(x), x >= 2.2. */
+  var tiny = 1e-300, b = 1, c = 1 / tiny, d = 1, h = 1;
+  for (var n = 1; n <= 200; n++) {
+    var a = n / (2 * x * x);
+    d = 1 + a * d; if (d === 0) d = tiny; d = 1 / d;
+    c = 1 + a / c; if (c === 0) c = tiny;
+    var delta = c * d;
+    h *= delta;
+    if (Math.abs(delta - 1) < 1e-15) break;
+  }
+  return Math.exp(-x * x) / (x * Math.sqrt(Math.PI)) * h;
+}
+function phi(z) {
+  var x = z / Math.sqrt(2);
+  return z >= 0 ? 1 - 0.5 * (1 - erf(x)) : 0.5 * (1 - erf(-x));
+}
+function coverage(cfg) {
+  var topics = cfg.unique_topics_per_day > 0 ? cfg.unique_topics_per_day : 1;
+  return Math.min(1, cfg.cache_entries / topics) *
+    (1 - Math.exp(-cfg.ttl_hours / 24));
+}
+function atThreshold(cfg, t) {
+  var qpd = cfg.queries_per_day;
+  var repeat = Math.min(100, Math.max(0, cfg.repeat_share_pct)) / 100;
+  var sdR = cfg.repeat_sim_sd > 0 ? cfg.repeat_sim_sd : 1e-6;
+  var sdO = cfg.other_sim_sd > 0 ? cfg.other_sim_sd : 1e-6;
+  var cov = coverage(cfg);
+  var pRepeatHit = cov * (1 - phi((t - cfg.repeat_sim_mean) / sdR));
+  var trueHit = repeat * pRepeatHit;
+  var falseHit = (1 - repeat) * cov * (1 - phi((t - cfg.other_sim_mean) / sdO));
+  var hit = trueHit + falseHit, miss = 1 - hit;
+  var baseline = qpd * cfg.llm_cost_per_query_usd;
+  var cost = qpd * (cfg.embed_cost_per_query_usd + miss * cfg.llm_cost_per_query_usd);
+  var savings = baseline - cost;
+  var wrong = qpd * falseHit;
+  var net = savings - wrong * cfg.wrong_answer_penalty_usd;
+  var avgLat = cfg.embed_latency_ms / 1000 + hit * cfg.cache_latency_ms / 1000
+    + miss * cfg.llm_latency_s;
+  return {
+    threshold: t, coverage: cov, p_repeat_hit: pRepeatHit,
+    true_hit_rate: trueHit, false_hit_rate: falseHit,
+    false_hit_pct: falseHit * 100, hit_rate: hit, miss_rate: miss,
+    hits_per_day: qpd * hit, true_hits_per_day: qpd * trueHit,
+    wrong_answers_per_day: wrong,
+    baseline_cost_per_day: baseline, cost_with_cache_per_day: cost,
+    cost_with_cache_per_month: cost * 30,
+    savings_per_day: savings, savings_per_month: savings * 30,
+    savings_pct: baseline > 0 ? savings / baseline * 100 : 0,
+    net_value_per_day: net, net_value_per_month: net * 30,
+    avg_latency_s: avgLat, baseline_latency_s: cfg.llm_latency_s,
+    latency_saved_pct: cfg.llm_latency_s > 0
+      ? (cfg.llm_latency_s - avgLat) / cfg.llm_latency_s * 100 : 0
+  };
+}
+function breakEvenRepeatShare(cfg) {
+  for (var i = 0; i <= 190; i++) {
+    var share = i * 0.5;
+    var trial = Object.assign({}, cfg, { repeat_share_pct: share });
+    if (atThreshold(trial, cfg.threshold).net_value_per_day >= 0) return share;
+  }
+  return null;
+}
+function simulate(cfgIn) {
+  var cfg = Object.assign({}, DEFAULTS);
+  if (cfgIn) for (var k in DEFAULTS)
+    if (cfgIn[k] !== undefined && cfgIn[k] !== null) cfg[k] = Number(cfgIn[k]);
+  var result = atThreshold(cfg, cfg.threshold);
+  var sweep = [];
+  for (var i = 0; i < 30; i++) {
+    var t = Math.round((0.70 + i * 0.01) * 100) / 100;
+    var r = atThreshold(cfg, t);
+    sweep.push({ threshold: r.threshold, hit_rate: r.hit_rate,
+      true_hit_rate: r.true_hit_rate, false_hit_rate: r.false_hit_rate,
+      false_hit_pct: r.false_hit_pct,
+      wrong_answers_per_day: r.wrong_answers_per_day,
+      savings_per_day: r.savings_per_day,
+      net_value_per_day: r.net_value_per_day,
+      net_value_per_month: r.net_value_per_month,
+      avg_latency_s: r.avg_latency_s });
+  }
+  var qualifying = sweep.filter(function (r) {
+    return r.false_hit_pct <= cfg.max_false_hit_pct; });
+  var recommended;
+  if (qualifying.length) {
+    recommended = qualifying.reduce(function (a, b) {
+      return b.net_value_per_day > a.net_value_per_day ? b : a; });
+    recommended = Object.assign({}, recommended, { qualifies: true });
+  } else {
+    recommended = Object.assign({}, sweep[sweep.length - 1], { qualifies: false });
+  }
+  var verdict, verdictText;
+  if (result.net_value_per_day <= 0) {
+    verdict = "not_worth_it";
+    verdictText = "Not worth it at this threshold: after paying for embeddings " +
+      "and wrong answers, the cache loses money. Raise the threshold, or skip the cache.";
+  } else if (result.false_hit_pct > cfg.max_false_hit_pct) {
+    verdict = "marginal";
+    verdictText = "Marginal, and risky: it saves money on paper, but wrong answers " +
+      "run above the ceiling you set. Tighten the threshold before trusting it.";
+  } else if (result.savings_pct < 5) {
+    verdict = "marginal";
+    verdictText = "Marginal: the cache pays for itself, but saves under 5% of your " +
+      "LLM bill. Worth it only if the latency win matters.";
+  } else {
+    verdict = "worth_it";
+    verdictText = "Worth it: real savings after embedding costs and wrong answers, " +
+      "with wrong answers inside your ceiling.";
+  }
+  return { inputs: cfg, result: result, sweep: sweep,
+    recommended: recommended,
+    break_even_repeat_share_pct: breakEvenRepeatShare(cfg),
+    verdict: verdict, verdict_text: verdictText };
+}
+</script>
+<script>
+"use strict";
+var FIELDS = Object.keys(DEFAULTS);
+var SLIDER_LABELS = {
+  repeat_share_pct: function (v) { return v.toFixed(0) + "%"; },
+  repeat_sim_mean: function (v) { return v.toFixed(3); },
+  repeat_sim_sd: function (v) { return "±" + v.toFixed(3); },
+  other_sim_mean: function (v) { return v.toFixed(3); },
+  other_sim_sd: function (v) { return "±" + v.toFixed(3); }
+};
+var last = null;
+
+function $(id) { return document.getElementById(id); }
+function fmtMoney(v) {
+  var s = Math.abs(v).toLocaleString("en-US",
+    { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (v < 0 ? "-$" : "$") + s;
+}
+function fmtNum(v, dp) {
+  return v.toLocaleString("en-US",
+    { minimumFractionDigits: dp || 0, maximumFractionDigits: dp || 0 });
+}
+function toast(msg) {
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2600);
+}
+function readCfg() {
+  var cfg = {};
+  FIELDS.forEach(function (k) {
+    var el = $("in_" + k);
+    var v = el ? parseFloat(el.value) : NaN;
+    cfg[k] = isFinite(v) ? v : DEFAULTS[k];
+  });
+  return cfg;
+}
+function writeCfg(cfg) {
+  FIELDS.forEach(function (k) { var el = $("in_" + k); if (el) el.value = cfg[k]; });
+}
+function render() {
+  var cfg = readCfg();
+  Object.keys(SLIDER_LABELS).forEach(function (k) {
+    $("val_" + k).textContent = SLIDER_LABELS[k](cfg[k]);
+  });
+  var out = simulate(cfg);
+  last = out;
+  var r = out.result, rec = out.recommended;
+
+  $("thrBig").textContent = cfg.threshold.toFixed(3);
+  $("thrNote").textContent = rec.qualifies
+    ? "Recommended: " + rec.threshold.toFixed(2) +
+      " (best net value inside your wrong-answer ceiling)"
+    : "No threshold keeps wrong answers inside your ceiling — strictest shown: " +
+      rec.threshold.toFixed(2);
+  $("coverageOut").value = (r.coverage * 100).toFixed(1);
+
+  $("sNetMonth").textContent = fmtMoney(r.net_value_per_month);
+  $("statNet").className = "stat " + (r.net_value_per_month >= 0 ? "good" : "bad");
+  $("sHitRate").textContent = (r.hit_rate * 100).toFixed(1) + "%";
+  $("sWrong").textContent = fmtNum(r.wrong_answers_per_day,
+    r.wrong_answers_per_day < 10 ? 1 : 0);
+  $("statWrong").className = "stat " +
+    (r.false_hit_pct > cfg.max_false_hit_pct ? "bad" : "");
+  $("sLatency").textContent = r.avg_latency_s.toFixed(2) + "s";
+
+  var box = $("recBox");
+  box.className = "rec" + (out.verdict === "worth_it" ? ""
+    : out.verdict === "marginal" ? " warn" : " bad");
+  var be = out.break_even_repeat_share_pct;
+  box.innerHTML = "<b>" + out.verdict_text + "</b><br>" +
+    (rec.qualifies
+      ? "Best threshold inside your ceiling: <b>" + rec.threshold.toFixed(2) +
+        "</b> — net " + fmtMoney(rec.net_value_per_month) + "/month, " +
+        fmtNum(rec.wrong_answers_per_day, rec.wrong_answers_per_day < 10 ? 1 : 0) +
+        " wrong answers/day (" + rec.false_hit_pct.toFixed(3) + "%)."
+      : "No threshold in 0.70–0.99 keeps wrong answers at or below " +
+        cfg.max_false_hit_pct + "%. Even at 0.99 you would serve " +
+        fmtNum(rec.wrong_answers_per_day, 1) + " wrong answers/day. " +
+        "Loosen the ceiling, improve your embeddings, or skip the cache.") +
+    "<br>Break-even: at threshold " + cfg.threshold.toFixed(3) +
+    " the cache pays for itself once near-duplicates reach <b>" +
+    (be === null ? "over 95% (never, in range)" : be.toFixed(1) + "%") +
+    "</b> of queries (you set " + cfg.repeat_share_pct.toFixed(0) + "%).";
+
+  var rows = [
+    ["LLM bill without cache", fmtMoney(r.baseline_cost_per_day) + " / day"],
+    ["Cost with cache", fmtMoney(r.cost_with_cache_per_day) + " / day"],
+    ["Gross savings", fmtMoney(r.savings_per_day) + " / day (" +
+      r.savings_pct.toFixed(1) + "%)"],
+    ["Wrong-answer bill", fmtMoney(r.wrong_answers_per_day *
+      cfg.wrong_answer_penalty_usd) + " / day"],
+    ["Net value", fmtMoney(r.net_value_per_day) + " / day"],
+    ["Good hits (true repeats)", fmtNum(r.true_hits_per_day) + " / day"],
+    ["All hits", fmtNum(r.hits_per_day) + " / day"],
+    ["Wrong answers", r.false_hit_pct.toFixed(3) + "% of queries"],
+    ["Latency", r.avg_latency_s.toFixed(2) + "s vs " +
+      r.baseline_latency_s.toFixed(2) + "s (" +
+      (r.latency_saved_pct >= 0 ? r.latency_saved_pct.toFixed(1) + "% faster"
+        : Math.abs(r.latency_saved_pct).toFixed(1) + "% slower") + ")"],
+    ["Cache coverage", (r.coverage * 100).toFixed(1) + "%"]
+  ];
+  $("detailBox").innerHTML = rows.map(function (p) {
+    return "<div><span>" + p[0] + "</span><b>" + p[1] + "</b></div>";
+  }).join("");
+
+  var tbody = $("sweepTable").querySelector("tbody");
+  tbody.innerHTML = out.sweep.map(function (row) {
+    var isRec = Math.abs(row.threshold - rec.threshold) < 1e-9;
+    var isChosen = Math.abs(row.threshold - cfg.threshold) < 0.0051;
+    return "<tr data-t=\"" + row.threshold + "\" class=\"" +
+      (isRec ? "best " : "") + (isChosen ? "chosen" : "") + "\">" +
+      "<td>" + row.threshold.toFixed(2) +
+      (isRec ? "<span class=\"pill\">recommended</span>" : "") +
+      (isChosen ? "<span class=\"pill blue\">yours</span>" : "") + "</td>" +
+      "<td>" + (row.hit_rate * 100).toFixed(1) + "%</td>" +
+      "<td>" + fmtNum(row.wrong_answers_per_day,
+        row.wrong_answers_per_day < 10 ? 1 : 0) + "</td>" +
+      "<td>" + row.false_hit_pct.toFixed(3) + "%</td>" +
+      "<td>" + fmtMoney(row.savings_per_day) + "</td>" +
+      "<td>" + fmtMoney(row.net_value_per_day) + "</td>" +
+      "<td>" + fmtMoney(row.net_value_per_month) + "</td>" +
+      "<td>" + row.avg_latency_s.toFixed(2) + "s</td></tr>";
+  }).join("");
+  Array.prototype.forEach.call(tbody.querySelectorAll("tr"), function (tr) {
+    tr.addEventListener("click", function () {
+      $("in_threshold").value = tr.getAttribute("data-t");
+      render();
+      toast("Threshold set to " + Number(tr.getAttribute("data-t")).toFixed(2));
+    });
+  });
+
+  drawChart(out);
+}
+
+function drawChart(out) {
+  var canvas = $("chart");
+  var dpr = window.devicePixelRatio || 1;
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  var ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  var padL = 64, padR = 56, padT = 14, padB = 28;
+  var iw = w - padL - padR, ih = h - padT - padB;
+  var sweep = out.sweep;
+  var netMin = Math.min(0, Math.min.apply(null,
+    sweep.map(function (r) { return r.net_value_per_day; })));
+  var netMax = Math.max(0, Math.max.apply(null,
+    sweep.map(function (r) { return r.net_value_per_day; })));
+  if (netMax - netMin < 1e-9) netMax = netMin + 1;
+  var falseMax = Math.max.apply(null,
+    sweep.map(function (r) { return r.false_hit_pct; }));
+  if (falseMax < 1e-9) falseMax = 1;
+  function x(t) { return padL + (t - 0.70) / 0.29 * iw; }
+  function yNet(v) { return padT + (netMax - v) / (netMax - netMin) * ih; }
+  function yFalse(v) { return padT + (1 - v / falseMax) * ih; }
+
+  ctx.strokeStyle = "#2a3358"; ctx.fillStyle = "#a7b0d8";
+  ctx.font = "11px system-ui"; ctx.lineWidth = 1;
+  [0.70, 0.80, 0.90, 0.99].forEach(function (t) {
+    ctx.beginPath(); ctx.moveTo(x(t), padT); ctx.lineTo(x(t), padT + ih); ctx.stroke();
+    ctx.textAlign = "center"; ctx.fillText(t.toFixed(2), x(t), h - 8);
+  });
+  /* zero line for net value */
+  ctx.strokeStyle = "#47538a";
+  ctx.beginPath(); ctx.moveTo(padL, yNet(0)); ctx.lineTo(padL + iw, yNet(0)); ctx.stroke();
+  ctx.fillStyle = "#6ee7a8"; ctx.textAlign = "right";
+  ctx.fillText(fmtMoney(netMax), padL - 6, padT + 4);
+  ctx.fillText(fmtMoney(netMin), padL - 6, padT + ih);
+  ctx.fillStyle = "#fb7185"; ctx.textAlign = "left";
+  ctx.fillText(falseMax.toFixed(2) + "%", padL + iw + 6, padT + 4);
+  ctx.fillText("0%", padL + iw + 6, padT + ih);
+
+  function series(get, y, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.beginPath();
+    sweep.forEach(function (r, i) {
+      var px = x(r.threshold), py = y(get(r));
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+  series(function (r) { return r.net_value_per_day; }, yNet, "#6ee7a8");
+  series(function (r) { return r.false_hit_pct; }, yFalse, "#fb7185");
+
+  /* recommended dot on net curve */
+  var rec = out.recommended;
+  ctx.fillStyle = "#6ee7a8";
+  ctx.beginPath();
+  ctx.arc(x(rec.threshold), yNet(rec.net_value_per_day), 5, 0, Math.PI * 2);
+  ctx.fill();
+  /* chosen threshold line */
+  ctx.strokeStyle = "#7dd3fc"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(x(out.inputs.threshold), padT);
+  ctx.lineTo(x(out.inputs.threshold), padT + ih);
+  ctx.stroke(); ctx.setLineDash([]);
+}
+
+function reportText() {
+  var cfg = last.inputs, r = last.result, rec = last.recommended;
+  var be = last.break_even_repeat_share_pct;
+  return [
+    "CacheHit Lab report",
+    "Verdict: " + last.verdict_text,
+    "",
+    "Inputs: " + fmtNum(cfg.queries_per_day) + " queries/day, " +
+      cfg.repeat_share_pct + "% near-duplicates, threshold " +
+      cfg.threshold.toFixed(3) + ", LLM " + fmtMoney(cfg.llm_cost_per_query_usd) +
+      "/query, embedding " + fmtMoney(cfg.embed_cost_per_query_usd) +
+      "/query, wrong answer " + fmtMoney(cfg.wrong_answer_penalty_usd) + " each.",
+    "Hit rate: " + (r.hit_rate * 100).toFixed(1) + "% (" +
+      fmtNum(r.true_hits_per_day) + " good hits/day)",
+    "Wrong answers: " + fmtNum(r.wrong_answers_per_day, 1) + "/day (" +
+      r.false_hit_pct.toFixed(3) + "% of queries, ceiling " +
+      cfg.max_false_hit_pct + "%)",
+    "Savings: " + fmtMoney(r.savings_per_day) + "/day (" +
+      r.savings_pct.toFixed(1) + "% of LLM bill)",
+    "Net value: " + fmtMoney(r.net_value_per_day) + "/day, " +
+      fmtMoney(r.net_value_per_month) + "/month",
+    "Avg latency: " + r.avg_latency_s.toFixed(2) + "s vs " +
+      r.baseline_latency_s.toFixed(2) + "s without cache",
+    "Recommended threshold: " + rec.threshold.toFixed(2) +
+      (rec.qualifies ? "" : " (strictest; nothing meets the ceiling)"),
+    "Break-even near-duplicate share: " +
+      (be === null ? "over 95%" : be.toFixed(1) + "%")
+  ].join("\n");
+}
+function download(name, text, type) {
+  var blob = new Blob([text], { type: type });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+  toast("Downloaded " + name);
+}
+function copyText(text, okMsg) {
+  function done() { toast(okMsg); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+  } else fallback();
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch (e) { toast("Copy failed — select and copy manually."); }
+    ta.remove();
+  }
+}
+
+/* Presets */
+Object.keys(PRESETS).forEach(function (key) {
+  var b = document.createElement("button");
+  b.type = "button"; b.textContent = PRESETS[key].label;
+  b.id = "preset_" + key;
+  b.addEventListener("click", function () {
+    var cfg = Object.assign({}, DEFAULTS, PRESETS[key]);
+    delete cfg.label;
+    writeCfg(cfg); render();
+    Array.prototype.forEach.call($("presets").children, function (c) {
+      c.classList.remove("active"); });
+    b.classList.add("active");
+    toast(PRESETS[key].label + " preset loaded");
+  });
+  $("presets").appendChild(b);
+});
+
+/* Live inputs */
+FIELDS.forEach(function (k) {
+  var el = $("in_" + k);
+  if (el) el.addEventListener("input", render);
+});
+
+/* Actions */
+$("btnUseRecommended").addEventListener("click", function () {
+  $("in_threshold").value = last.recommended.threshold;
+  render();
+  toast("Threshold set to recommended " + last.recommended.threshold.toFixed(2));
+});
+$("btnCopyReport").addEventListener("click", function () {
+  copyText(reportText(), "Report copied");
+});
+$("btnShare").addEventListener("click", function () {
+  var params = new URLSearchParams();
+  FIELDS.forEach(function (k) { params.set(k, last.inputs[k]); });
+  var url = location.origin + location.pathname + "?" + params.toString();
+  copyText(url, "Share link copied — it carries these exact inputs");
+});
+$("btnJson").addEventListener("click", function () {
+  download("cachehit-lab.json", JSON.stringify(last, null, 2), "application/json");
+});
+$("btnCsv").addEventListener("click", function () {
+  var head = "threshold,hit_rate,true_hit_rate,false_hit_rate,false_hit_pct," +
+    "wrong_answers_per_day,savings_per_day,net_value_per_day," +
+    "net_value_per_month,avg_latency_s";
+  var lines = last.sweep.map(function (r) {
+    return [r.threshold, r.hit_rate, r.true_hit_rate, r.false_hit_rate,
+      r.false_hit_pct, r.wrong_answers_per_day, r.savings_per_day,
+      r.net_value_per_day, r.net_value_per_month, r.avg_latency_s].join(",");
+  });
+  download("cachehit-lab-sweep.csv", head + "\n" + lines.join("\n"), "text/csv");
+});
+$("btnMd").addEventListener("click", function () {
+  var cfg = last.inputs;
+  var md = "# CacheHit Lab report\n\n" + reportText().split("\n").slice(1).join("\n") +
+    "\n\n## Threshold sweep\n\n" +
+    "| Threshold | Hit rate | Wrong/day | Wrong % | Net/day | Net/month |\n" +
+    "|---|---|---|---|---|---|\n" +
+    last.sweep.map(function (r) {
+      return "| " + r.threshold.toFixed(2) + " | " +
+        (r.hit_rate * 100).toFixed(1) + "% | " +
+        fmtNum(r.wrong_answers_per_day, 1) + " | " +
+        r.false_hit_pct.toFixed(3) + "% | " + fmtMoney(r.net_value_per_day) +
+        " | " + fmtMoney(r.net_value_per_month) + " |";
+    }).join("\n") +
+    "\n\nCoverage model: min(1, cache_entries / unique_topics_per_day) × " +
+    "(1 − exp(−ttl_hours/24)) = " + (last.result.coverage * 100).toFixed(1) +
+    "% for these inputs.\n\nBuilt by Nikhil Kumar Jha, Software Engineer.\n";
+  download("cachehit-lab-report.md", md, "text/markdown");
+});
+$("btnCrossCheck").addEventListener("click", function () {
+  var box = $("crossResult");
+  box.className = "show"; box.textContent = "Asking the server…";
+  fetch("/api/simulate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(last.inputs)
+  }).then(function (res) {
+    if (!res.ok) throw new Error("server replied " + res.status);
+    return res.json();
+  }).then(function (srv) {
+    var pairs = [
+      ["hit rate", last.result.hit_rate, srv.result.hit_rate],
+      ["cost with cache / day", last.result.cost_with_cache_per_day,
+        srv.result.cost_with_cache_per_day],
+      ["net value / day", last.result.net_value_per_day,
+        srv.result.net_value_per_day]
+    ];
+    var maxDiff = 0;
+    pairs.forEach(function (p) {
+      var denom = Math.max(Math.abs(p[2]), 1e-12);
+      maxDiff = Math.max(maxDiff, Math.abs(p[1] - p[2]) / denom);
+    });
+    var pct = (maxDiff * 100).toFixed(4);
+    var pass = maxDiff < 0.001;
+    box.innerHTML = (pass ? "✅ " : "⚠️ ") +
+      "Server cross-check " + (pass ? "passed" : "differs") +
+      ": browser and server agree to within " + pct + "% on hit rate (" +
+      (srv.result.hit_rate * 100).toFixed(2) + "%), cost with cache (" +
+      fmtMoney(srv.result.cost_with_cache_per_day) + "/day) and net value (" +
+      fmtMoney(srv.result.net_value_per_day) + "/day).";
+    toast(pass ? "Server cross-check passed" : "Server numbers differ — see below");
+  }).catch(function (e) {
+    box.textContent = "Could not reach the server API (" + e.message +
+      "). The cross-check needs the deployed site; the numbers above are " +
+      "computed in your browser either way.";
+  });
+});
+
+/* Init: defaults, then URL params override (share links). */
+writeCfg(DEFAULTS);
+(function () {
+  var params = new URLSearchParams(location.search);
+  var cfg = Object.assign({}, DEFAULTS), any = false;
+  FIELDS.forEach(function (k) {
+    if (params.has(k)) {
+      var v = parseFloat(params.get(k));
+      if (isFinite(v)) { cfg[k] = v; any = true; }
+    }
+  });
+  if (any) writeCfg(cfg);
+})();
+render();
+var resizeTimer;
+window.addEventListener("resize", function () {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(render, 150);
+});
+</script>
+</body>
+</html>
