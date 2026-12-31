@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CacheHit Lab — Will a semantic cache actually save you money?</title>
-<meta name="description" content="Simulate a semantic cache for your LLM app: real savings after embedding costs, wrong answers served from cache, latency, and the threshold that makes it pay.">
+<title>CacheHit Lab — Wahi sawaal dobara aaye to jawab yaad se do, paisa bachao</title>
+<meta name="description" content="Wahi sawaal dobara aaye to jawab yaad se do — paisa aur time dono bachega. Ek click me dekho kitni bachat hogi aur galat jawab ka risk kitna hai.">
 <style>
 :root{--bg:#0b1020;--card:#141a30;--card2:#1a2140;--line:#2a3358;--text:#eef1ff;--muted:#a7b0d8;--accent:#6ee7a8;--accent2:#7dd3fc;--warn:#fbbf24;--bad:#fb7185;--radius:16px}
 *{box-sizing:border-box}
@@ -75,20 +75,34 @@ footer a{color:var(--accent2)}
 code{background:#0d1330;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px;overflow-wrap:anywhere}
 @media(max-width:900px){.grid{grid-template-columns:1fr}.hero{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.hero{grid-template-columns:1fr 1fr}.detail{grid-template-columns:1fr}.wrap{padding:18px 12px 44px}.card{padding:16px}.thr-big .big{font-size:36px}canvas{height:220px}}
+.example{max-width:760px;margin:18px auto 0;background:rgba(110,231,168,.08);border:1px solid var(--accent);border-radius:14px;padding:14px 18px;font-size:16px;text-align:left}
+.example b{color:var(--accent)}
+.example .en{color:var(--muted);font-size:14px;display:block;margin-top:6px}
+.trylabel{margin:22px 0 0;font-weight:700;font-size:16px}
+.trybtn{font-size:17px;font-weight:700;padding:14px 26px;min-height:52px;border-radius:12px;margin-top:10px}
+.meaning{margin-top:14px;border:1px solid var(--accent2);background:rgba(125,211,252,.08);border-radius:14px;padding:14px 18px;font-size:16px}
+.meaning b{color:var(--accent2)}
+button{min-height:44px}
+@media(max-width:520px){#sweepTable{font-size:13px}#sweepTable th,#sweepTable td{padding:8px 4px;white-space:normal}#sweepTable th:nth-child(4),#sweepTable td:nth-child(4),#sweepTable th:nth-child(7),#sweepTable td:nth-child(7),#sweepTable th:nth-child(8),#sweepTable td:nth-child(8){display:none}.example{font-size:15px;padding:12px 14px}.trybtn{width:100%}.presets button{flex:1 1 42%;min-height:48px}h1{font-size:31px}.sub{font-size:15.5px}th,td{padding:9px 6px}input[type=number]{min-height:44px}input[type=range]{height:36px}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <span class="badge">LLM cost engineering · semantic cache simulator</span>
-  <h1>Will a semantic cache <span class="grad">actually save you money</span> — or quietly serve wrong answers?</h1>
-  <p class="sub">A semantic cache answers near-duplicate questions from memory instead of calling the LLM. Set the similarity bar too low and strangers get each other's answers. Put your traffic in and see the real trade-off: savings, wrong answers, latency.</p>
+  <span class="badge">CacheHit Lab · jawab yaad rakho, kharcha ghatao</span>
+  <h1>Wahi sawaal dobara aaye to <span class="grad">jawab yaad se do</span> — paisa aur time bachao</h1>
+  <p class="sub">Log ek hi sawaal baar-baar poochte hain, bas shabdon me thoda farak hota hai. Har baar AI se naya jawab mangwana mehenga padta hai. Ye page hisaab lagata hai: purana jawab yaad se dene par kitna bachega — aur galat jawab milne ka risk kitna hai.</p>
+  <div class="example"><b>Maan lo tumhare paas</b> ek customer-care bot hai jahan roz hazaaron log poochte hain "mera refund kab aayega?" — har baar alag shabdon me, matlab ek hi. Pehli baar AI jawab de, phir wahi jawab yaad se de do: paisa bhi bacha, jawab bhi turant mila. Lekin dhyaan rahe — kisi aur ke sawaal ka jawab galti se de diya to gadbad hogi. Ye page dono ka hisaab dikhata hai.
+  <span class="en">In short: when the same question comes again in different words, answer from memory instead of paying the AI again — see the saving and the wrong-answer risk.</span></div>
+  <p class="trylabel">👇 Ek click me try karo — kuch type nahi karna</p>
+  <button class="primary trybtn" id="btnTry" type="button">▶ Example chalao: customer-care bot</button>
   <div class="presets" id="presets"></div>
 </header>
 
 <div class="grid">
   <section class="card" aria-label="Your traffic">
-    <h2>1 · Your traffic</h2>
+    <h2>1 · Tumhare sawaal</h2>
     <p class="hint">Drag anything — every number on the right updates instantly.</p>
     <div class="row2">
       <div><label for="in_queries_per_day">Queries / day</label><input type="number" id="in_queries_per_day" min="1" max="1000000000" step="100"></div>
@@ -146,6 +160,7 @@ code{background:#0d1330;border:1px solid var(--line);border-radius:6px;padding:1
         <div class="stat" id="statWrong"><div class="n" id="sWrong">–</div><div class="l">Wrong answers / day</div></div>
         <div class="stat"><div class="n" id="sLatency">–</div><div class="l">Avg latency</div></div>
       </div>
+      <div class="meaning" id="meaningBox"></div>
       <div class="rec" id="recBox"></div>
       <div class="detail" id="detailBox"></div>
     </section>
@@ -479,6 +494,14 @@ function render() {
   $("detailBox").innerHTML = rows.map(function (p) {
     return "<div><span>" + p[0] + "</span><b>" + p[1] + "</b></div>";
   }).join("");
+  var per100 = Math.round(r.hit_rate * 100);
+  $("meaningBox").innerHTML = r.net_value_per_month > 0
+    ? "<b>Iska matlab hai:</b> har 100 sawaalon me se lagbhag <b>" + per100 +
+      " jawab yaad se mil jayenge</b>, AI ko dobara paisa nahi dena padega — isse har mahine <b>" +
+      fmtMoney(r.net_value_per_month) + " ki saaf bachat</b> hogi. Badle me roz lagbhag <b>" +
+      fmtNum(r.wrong_answers_per_day, r.wrong_answers_per_day < 10 ? 1 : 0) +
+      " galat jawab</b> jaane ka risk hai, isliye neeche wala number (kitna milta-julta sawaal chalega) soch kar rakho."
+    : "<b>Iska matlab hai:</b> is hisaab me yaad se jawab dena <b>ghate ka sauda</b> hai — ya to dohraaye jaane wale sawaal bahut kam hain, ya galat jawab ki keemat bahut zyada hai. Aise me har baar AI se fresh jawab hi sahi rahega.";
 
   var tbody = $("sweepTable").querySelector("tbody");
   tbody.innerHTML = out.sweep.map(function (row) {
@@ -642,6 +665,10 @@ Object.keys(PRESETS).forEach(function (key) {
   $("presets").appendChild(b);
 });
 
+$("btnTry").addEventListener("click", function () {
+  var b = $("preset_support_faq"); if (b) b.click();
+  document.getElementById("meaningBox").scrollIntoView({behavior:"smooth",block:"center"});
+});
 /* Live inputs */
 FIELDS.forEach(function (k) {
   var el = $("in_" + k);
