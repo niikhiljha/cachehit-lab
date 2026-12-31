@@ -1,83 +1,70 @@
 # CacheHit Lab
 
-**Will a semantic cache actually save you money, or quietly serve wrong answers?**
+Answer repeat questions from memory. Save money and time.
 
-Live demo: https://cachehit-lab.vercel.app
+**Live demo: https://cachehit-lab.vercel.app**
 
-A semantic cache answers near-duplicate questions from memory instead of
-calling the LLM again. Done well it cuts cost and latency hard. Done with
-the similarity threshold set too low, it serves one user's answer to a
-different question — and the "savings" quietly turn into wrong answers.
-
-CacheHit Lab lets you put your own traffic in and see the real trade-off
-before you build anything: hit rate, gross savings, the wrong-answer
-bill, net value, latency, the threshold that makes it pay, and how many
-near-duplicate queries you need just to break even.
+Imagine you have a customer support bot. Thousands of people ask when their
+refund will arrive. Each person asks in different words. The meaning stays
+the same. Reusing the first answer saves money. The risk is giving that
+answer to a similar question that needed a different one. CacheHit Lab puts
+numbers on both sides before you build anything.
 
 ## What you can do with it
 
-- Start from a preset (Support FAQ bot, Coding assistant, Legal
-  research, E-commerce search) or enter your own traffic.
-- Drag the similarity threshold and watch savings and wrong answers move
-  against each other, in the headline numbers, the chart and the sweep
-  table (click any row to try that threshold).
-- Set a wrong-answer ceiling; the recommendation is the threshold with
-  the best net value that stays inside it — or a plain statement that no
-  threshold qualifies.
-- Cross-check the browser maths against the server API, copy a report,
-  copy a share link that carries your exact inputs, or download JSON,
-  CSV (the full threshold sweep) and a Markdown report.
+- Start from a preset or enter your own traffic. Presets cover a support
+  bot and a coding assistant. Legal research and shop search are included
+  too.
+- Move the similarity cut off and watch the results change. Savings and
+  wrong answers move against each other.
+- Set a limit for wrong answers. The page recommends the cut off with the
+  best net value inside that limit. If no cut off qualifies it says so
+  plainly.
+- Check the browser maths against the server API. You can copy a report or
+  a share link. Downloads are available as JSON and CSV. A Markdown report
+  is available too.
 
 ## How the model works
 
-Every query is embedded for the lookup, so you pay the embedding cost on
-**every** query, hit or miss.
+Every query pays the embedding cost for the lookup. That cost applies to
+hits and misses alike.
 
-- A share of queries are near-duplicates of an earlier query. Their
-  similarity to the cached original is modelled as
-  Normal(`repeat_sim_mean`, `repeat_sim_sd`). A hit here is a good hit.
-- The rest are genuinely new questions, with similarity to the nearest
-  cached entry modelled as Normal(`other_sim_mean`, `other_sim_sd`). A
-  hit here serves a stranger's answer: a wrong answer, charged at your
-  `wrong_answer_penalty_usd`.
-- A repeat only hits if the original is still cached. Coverage is
-  approximated as:
+- Some queries repeat an earlier question. Their similarity to the saved
+  question follows a normal distribution. A hit here is a good hit.
+- The rest are new questions. A hit here serves the wrong answer. That
+  mistake is charged at the penalty you set.
+- A repeat can only hit if the first answer is still saved. Coverage is
+  estimated with this formula:
 
-  ```
+  ```text
   coverage = min(1, cache_entries / unique_topics_per_day)
              * (1 - exp(-ttl_hours / 24))
   ```
 
-  i.e. the cache holds that fraction of a day's distinct topics, and
-  entries fade against the TTL with a 24-hour time constant.
-
-Savings are the LLM calls avoided minus embedding spend. Net value
-subtracts the wrong-answer bill. Break-even is the smallest
-near-duplicate share (scanned 0–95% in 0.5 steps) at which net value
-reaches zero at your chosen threshold.
+Savings are the model calls avoided minus embedding spend. Net value also
+subtracts the wrong answer bill. Break-even is the smallest repeat share
+from 0% to 95% where net value reaches zero.
 
 ### Honest limits
 
-Real similarity distributions are not perfectly normal, coverage is the
-approximation above, and one penalty number cannot capture every kind of
-harm a wrong answer does. This is a sizing tool: use it to decide whether
-a cache is worth building and roughly where the threshold belongs, then
-measure your own similarity distributions from real traffic and plug
-them in.
+Real similarity patterns are not perfectly normal. Coverage is an estimate.
+One penalty number cannot capture every kind of harm. Use this page to size
+the idea before you build. Then measure your own traffic and put those
+numbers in.
 
 ## Run locally
 
-Static site + serverless API deploy as-is on Vercel (`index.html`,
-`api/simulate.py`, `vercel.json`). The same engine also runs as a
-FastAPI backend:
+The static site and serverless API deploy on Vercel. The same engine also
+runs as a FastAPI backend.
 
 ```bash
 pip install -r requirements.txt
 cd backend && uvicorn main:app --reload
+python -m pytest tests/ -q
 ```
 
-Endpoints: `GET /health`, `GET /defaults`, `POST /simulate`.
-On the deployed site the equivalent is `POST /api/simulate`.
+Endpoints are `GET /health` and `GET /defaults`. The main endpoint is
+`POST /simulate`. On the deployed site it is `POST /api/simulate`.
 
 ```bash
 curl -X POST localhost:8000/simulate -H 'Content-Type: application/json' \
@@ -85,21 +72,9 @@ curl -X POST localhost:8000/simulate -H 'Content-Type: application/json' \
        "llm_cost_per_query_usd": 0.08, "wrong_answer_penalty_usd": 5}'
 ```
 
-The response contains your inputs, the derived numbers at your
-threshold, the full 0.70–0.99 sweep, the recommended threshold,
-break-even repeat share and a plain-words verdict.
+The response contains your inputs and the numbers at your cut off. It also
+contains the full sweep from 0.70 to 0.99. A plain words verdict is
+included.
 
-## Tests
-
-```bash
-python -m pytest tests/ -q
-```
-
-## Tech
-
-Python + FastAPI backend, a dependency-free single-file frontend, and a
-Vercel serverless function — all three running identical maths, which is
-what the in-page "Cross-check on server" button verifies.
-
-Built by Nikhil Kumar Jha, Software Engineer —
+Built by **Nikhil Kumar Jha**, Software Engineer.
 [github.com/niikhiljha](https://github.com/niikhiljha). MIT licensed.

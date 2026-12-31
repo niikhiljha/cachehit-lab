@@ -1,4 +1,4 @@
-"""CacheHit Lab engine: will a semantic cache save money, or serve wrong answers?
+"""CacheHit Lab engine. Will a semantic cache save money or serve wrong answers?
 
 Expected-value model. The same maths runs in the browser (index.html),
 the Vercel serverless function (api/simulate.py) and this FastAPI
@@ -17,13 +17,13 @@ your threshold, the cached answer is served and the LLM is never called.
   cached entry is Normal(other_sim_mean, other_sim_sd). A hit here means
   a stranger's answer gets served: a wrong answer, charged at
   `wrong_answer_penalty_usd` each.
-- Not every repeat can hit: the original may not be in the cache, or may
+- Not every repeat can hit. The original may not be in the cache or may
   have expired. Coverage is approximated as
 
       coverage = min(1, cache_entries / unique_topics_per_day)
                  * (1 - exp(-ttl_hours / 24))
 
-  i.e. the cache holds that fraction of a day's distinct topics, and
+  The cache holds that fraction of a day's distinct topics and
   entries fade with a 24-hour time constant against the TTL. It is an
   approximation, documented as such in the UI and README.
 """
@@ -161,7 +161,7 @@ def _at_threshold(cfg, t):
 
 def _break_even_repeat_share(cfg):
     """Smallest repeat_share_pct (0-95, step 0.5) with net value >= 0
-    at the chosen threshold, or None if it never breaks even."""
+    at the chosen threshold or None if it never breaks even."""
     for i in range(0, 191):
         share = i * 0.5
         trial = dict(cfg, repeat_share_pct=share)
@@ -203,11 +203,11 @@ def simulate(cfg_in=None):
         verdict_text = (
             "Not worth it at this threshold: after paying for embeddings "
             "and wrong answers, the cache loses money. Raise the "
-            "threshold, or skip the cache.")
+            "threshold or skip the cache.")
     elif result["false_hit_pct"] > ceiling:
         verdict = "marginal"
         verdict_text = (
-            "Marginal, and risky: it saves money on paper, but wrong "
+            "Marginal and risky: it saves money on paper, but wrong "
             "answers run above the ceiling you set. Tighten the "
             "threshold before trusting it.")
     elif result["savings_pct"] < 5.0:
@@ -219,7 +219,7 @@ def simulate(cfg_in=None):
         verdict = "worth_it"
         verdict_text = (
             "Worth it: real savings after embedding costs and wrong "
-            "answers, with wrong answers inside your ceiling.")
+            "answers. Wrong answers stay inside your ceiling.")
 
     return dict(
         inputs=cfg,

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CacheHit Lab — Wahi sawaal dobara aaye to jawab yaad se do, paisa bachao</title>
-<meta name="description" content="Wahi sawaal dobara aaye to jawab yaad se do — paisa aur time dono bachega. Ek click me dekho kitni bachat hogi aur galat jawab ka risk kitna hai.">
+<title>CacheHit Lab: Answer repeat questions from memory</title>
+<meta name="description" content="See how much money and time you save by reusing answers to repeat questions. The page also shows the risk of a wrong answer.">
 <style>
 :root{--bg:#0b1020;--card:#141a30;--card2:#1a2140;--line:#2a3358;--text:#eef1ff;--muted:#a7b0d8;--accent:#6ee7a8;--accent2:#7dd3fc;--warn:#fbbf24;--bad:#fb7185;--radius:16px}
 *{box-sizing:border-box}
@@ -90,30 +90,29 @@ button{min-height:44px}
 <body>
 <div class="wrap">
 <header>
-  <span class="badge">CacheHit Lab · jawab yaad rakho, kharcha ghatao</span>
-  <h1>Wahi sawaal dobara aaye to <span class="grad">jawab yaad se do</span> — paisa aur time bachao</h1>
-  <p class="sub">Log ek hi sawaal baar-baar poochte hain, bas shabdon me thoda farak hota hai. Har baar AI se naya jawab mangwana mehenga padta hai. Ye page hisaab lagata hai: purana jawab yaad se dene par kitna bachega — aur galat jawab milne ka risk kitna hai.</p>
-  <div class="example"><b>Maan lo tumhare paas</b> ek customer-care bot hai jahan roz hazaaron log poochte hain "mera refund kab aayega?" — har baar alag shabdon me, matlab ek hi. Pehli baar AI jawab de, phir wahi jawab yaad se de do: paisa bhi bacha, jawab bhi turant mila. Lekin dhyaan rahe — kisi aur ke sawaal ka jawab galti se de diya to gadbad hogi. Ye page dono ka hisaab dikhata hai.
-  <span class="en">In short: when the same question comes again in different words, answer from memory instead of paying the AI again — see the saving and the wrong-answer risk.</span></div>
-  <p class="trylabel">👇 Ek click me try karo — kuch type nahi karna</p>
-  <button class="primary trybtn" id="btnTry" type="button">▶ Example chalao: customer-care bot</button>
+  <span class="badge">CacheHit Lab</span>
+  <h1>Answer repeat questions <span class="grad">from memory</span>. Save money and time.</h1>
+  <p class="sub">People ask the same question again and again. They just use different words. This page shows how much you save by reusing an old answer. It also shows the risk of giving a wrong one.</p>
+  <div class="example"><b>Imagine you have</b> a customer support bot. Thousands of people ask "When will my refund arrive?" every day. Each person asks in different words. The meaning stays the same. Answer once with the AI. Then reuse that answer. You save money and the reply is instant. The risk is simple. A similar question may need a different answer. This page shows both sides in numbers.</div>
+  <p class="trylabel">Try it in one click. No typing needed.</p>
+  <button class="primary trybtn" id="btnTry" type="button">Try the example: customer support bot</button>
   <div class="presets" id="presets"></div>
 </header>
 
 <div class="grid">
   <section class="card" aria-label="Your traffic">
-    <h2>1 · Tumhare sawaal</h2>
-    <p class="hint">Drag anything — every number on the right updates instantly.</p>
+    <h2>1. Your questions</h2>
+    <p class="hint">Change anything. Every result updates at once.</p>
     <div class="row2">
-      <div><label for="in_queries_per_day">Queries / day</label><input type="number" id="in_queries_per_day" min="1" max="1000000000" step="100"></div>
+      <div><label for="in_queries_per_day">Questions per day</label><input type="number" id="in_queries_per_day" min="1" max="1000000000" step="100"></div>
       <div><label for="in_max_false_hit_pct">Wrong-answer ceiling (% of queries)</label><input type="number" id="in_max_false_hit_pct" min="0" max="100" step="0.05"></div>
     </div>
-    <label for="in_repeat_share_pct">Near-duplicate queries <span class="val" id="val_repeat_share_pct"></span></label>
+    <label for="in_repeat_share_pct">Repeat questions <span class="val" id="val_repeat_share_pct"></span></label>
     <input type="range" id="in_repeat_share_pct" min="0" max="95" step="1">
-    <p class="note">Share of queries that are basically the same question someone already asked. This is the number that decides whether a cache can pay at all.</p>
+    <p class="note">Share of questions that repeat a question someone already asked. This number decides whether a cache can pay at all.</p>
 
-    <h2 style="margin-top:22px">2 · How similar are questions?</h2>
-    <p class="hint">Similarity runs 0–1. True repeats should score high; unrelated questions should score low. The overlap between the two is where wrong answers come from.</p>
+    <h2 style="margin-top:22px">2. How similar are the questions?</h2>
+    <p class="hint">Similarity runs from 0 to 1. True repeats should score high. Unrelated questions should score low. The overlap between the two is where wrong answers come from.</p>
     <label for="in_repeat_sim_mean">True repeat similarity (typical) <span class="val" id="val_repeat_sim_mean"></span></label>
     <input type="range" id="in_repeat_sim_mean" min="0.70" max="0.99" step="0.005">
     <label for="in_repeat_sim_sd">True repeat spread <span class="val" id="val_repeat_sim_sd"></span></label>
@@ -123,8 +122,8 @@ button{min-height:44px}
     <label for="in_other_sim_sd">Unrelated spread <span class="val" id="val_other_sim_sd"></span></label>
     <input type="range" id="in_other_sim_sd" min="0.01" max="0.15" step="0.005">
 
-    <h2 style="margin-top:22px">3 · Cache setup</h2>
-    <p class="hint">A repeat only hits if the original answer is still in the cache. Coverage is approximated as <code>min(1, entries ÷ topics/day) × (1 − e<sup>−TTL/24h</sup>)</code>.</p>
+    <h2 style="margin-top:22px">3. Cache setup</h2>
+    <p class="hint">A repeat only hits if the original answer is still in the cache. Coverage is approximated as <code>min(1, entries / topics per day) x (1 - e<sup>-TTL/24h</sup>)</code>.</p>
     <div class="row2">
       <div><label for="in_cache_entries">Cache entries kept</label><input type="number" id="in_cache_entries" min="0" max="100000000" step="100"></div>
       <div><label for="in_unique_topics_per_day">Distinct topics / day</label><input type="number" id="in_unique_topics_per_day" min="1" max="100000000" step="100"></div>
@@ -132,8 +131,8 @@ button{min-height:44px}
       <div><label>Effective coverage</label><input type="number" id="coverageOut" readonly tabindex="-1" aria-label="Effective coverage percent"></div>
     </div>
 
-    <h2 style="margin-top:22px">4 · Costs &amp; latency</h2>
-    <p class="hint">You pay the embedding cost on <b>every</b> query, hit or miss — that is the lookup. A wrong answer costs whatever a bad answer costs you: a refund, a support ticket, a lost user.</p>
+    <h2 style="margin-top:22px">4. Costs and latency</h2>
+    <p class="hint">You pay the embedding cost on <b>every</b> query. That is the lookup cost. A wrong answer costs whatever a bad answer costs you. It could mean a refund or a support ticket.</p>
     <div class="row2">
       <div><label for="in_llm_cost_per_query_usd">LLM cost / query ($)</label><input type="number" id="in_llm_cost_per_query_usd" min="0" max="100" step="0.001"></div>
       <div><label for="in_embed_cost_per_query_usd">Embedding cost / query ($)</label><input type="number" id="in_embed_cost_per_query_usd" min="0" max="10" step="0.0001"></div>
@@ -146,8 +145,8 @@ button{min-height:44px}
 
   <div>
     <section class="card">
-      <h2>The one knob that matters: similarity threshold</h2>
-      <p class="hint">Serve the cached answer only if the new question is at least this similar to a cached one. Lower = more hits, more wrong answers.</p>
+      <h2>The key setting: similarity threshold</h2>
+      <p class="hint">Serve the cached answer only if the new question is at least this similar to a cached one. A lower value means more hits and more wrong answers.</p>
       <div class="thr-big"><span class="big" id="thrBig">0.900</span><span class="note" id="thrNote"></span></div>
       <input type="range" id="in_threshold" min="0.70" max="0.99" step="0.005" aria-label="Similarity threshold">
       <div class="actions"><button id="btnUseRecommended" type="button">Use recommended threshold</button></div>
@@ -155,10 +154,10 @@ button{min-height:44px}
 
     <section class="card" style="margin-top:18px">
       <div class="hero">
-        <div class="stat good" id="statNet"><div class="n" id="sNetMonth">–</div><div class="l">Net value / month</div></div>
-        <div class="stat"><div class="n" id="sHitRate">–</div><div class="l">Cache hit rate</div></div>
-        <div class="stat" id="statWrong"><div class="n" id="sWrong">–</div><div class="l">Wrong answers / day</div></div>
-        <div class="stat"><div class="n" id="sLatency">–</div><div class="l">Avg latency</div></div>
+        <div class="stat good" id="statNet"><div class="n" id="sNetMonth">-</div><div class="l">Net value / month</div></div>
+        <div class="stat"><div class="n" id="sHitRate">-</div><div class="l">Cache hit rate</div></div>
+        <div class="stat" id="statWrong"><div class="n" id="sWrong">-</div><div class="l">Wrong answers / day</div></div>
+        <div class="stat"><div class="n" id="sLatency">-</div><div class="l">Avg latency</div></div>
       </div>
       <div class="meaning" id="meaningBox"></div>
       <div class="rec" id="recBox"></div>
@@ -186,8 +185,8 @@ button{min-height:44px}
     </section>
 
     <section class="card" style="margin-top:18px">
-      <h2>Check it &amp; take it with you</h2>
-      <p class="hint">The same maths runs on the server. Cross-check proves the browser and server agree on your exact inputs.</p>
+      <h2>Check it and take it with you</h2>
+      <p class="hint">The same maths runs on the server. The cross-check shows whether the browser and server agree on your exact inputs.</p>
       <div class="actions">
         <button id="btnCrossCheck" type="button" class="primary">Cross-check on server</button>
         <button id="btnCopyReport" type="button">Copy report</button>
@@ -202,9 +201,9 @@ button{min-height:44px}
 </div>
 
 <section class="card" style="margin-top:18px">
-  <h2>How the maths works — and its honest limits</h2>
-  <p class="note">Every query pays the embedding cost for the lookup. A true repeat hits with probability <code>coverage × P(similarity ≥ threshold)</code>, where similarity is modelled as a normal distribution around the typical values you set. An unrelated question hits the same way against its own, lower distribution — and that hit is a wrong answer, charged at your penalty. Savings are the LLM calls avoided minus embedding spend; net value subtracts the wrong-answer bill. The recommendation is the threshold with the best net value that keeps wrong answers inside your ceiling.</p>
-  <p class="note">Limits: real similarity distributions are not perfectly normal, coverage is the approximation shown in the cache setup, and one penalty number cannot capture every kind of harm. Treat this as a sizing tool before you build — then measure your own similarity distributions from real traffic and plug them in.</p>
+  <h2>How the maths works and where it falls short</h2>
+  <p class="note">Every query pays the embedding cost for the lookup. A true repeat hits with probability <code>coverage x P(similarity at or above threshold)</code>. Similarity is modelled as a normal distribution around the typical values you set. An unrelated question can hit in the same way. That hit is a wrong answer and is charged at your penalty. Savings are the LLM calls avoided minus embedding spend. Net value also subtracts the wrong answer bill. The recommendation is the threshold with the best net value that keeps wrong answers inside your ceiling.</p>
+  <p class="note">Limits: real similarity patterns are not perfectly normal. Coverage is an estimate. One penalty number cannot capture every kind of harm. Use this page to size the idea before you build. Then measure your own traffic and put those numbers in.</p>
 </section>
 
 <footer>
@@ -216,7 +215,7 @@ button{min-height:44px}
 <div id="toast" role="status"></div>
 <script id="engine">
 "use strict";
-/* CacheHit Lab engine — identical maths to backend/engine.py and
+/* CacheHit Lab engine. The maths matches backend/engine.py and
    api/simulate.py. Pure functions only, no DOM, so it can be extracted
    and tested headlessly. */
 var DEFAULTS = {
@@ -371,10 +370,10 @@ function simulate(cfgIn) {
   if (result.net_value_per_day <= 0) {
     verdict = "not_worth_it";
     verdictText = "Not worth it at this threshold: after paying for embeddings " +
-      "and wrong answers, the cache loses money. Raise the threshold, or skip the cache.";
+      "and wrong answers, the cache loses money. Raise the threshold or skip the cache.";
   } else if (result.false_hit_pct > cfg.max_false_hit_pct) {
     verdict = "marginal";
-    verdictText = "Marginal, and risky: it saves money on paper, but wrong answers " +
+    verdictText = "Marginal and risky: it saves money on paper, but wrong answers " +
       "run above the ceiling you set. Tighten the threshold before trusting it.";
   } else if (result.savings_pct < 5) {
     verdict = "marginal";
@@ -382,8 +381,8 @@ function simulate(cfgIn) {
       "LLM bill. Worth it only if the latency win matters.";
   } else {
     verdict = "worth_it";
-    verdictText = "Worth it: real savings after embedding costs and wrong answers, " +
-      "with wrong answers inside your ceiling.";
+    verdictText = "Worth it: real savings after embedding costs and wrong answers. " +
+      "Wrong answers stay inside your ceiling.";
   }
   return { inputs: cfg, result: result, sweep: sweep,
     recommended: recommended,
@@ -442,7 +441,7 @@ function render() {
   $("thrNote").textContent = rec.qualifies
     ? "Recommended: " + rec.threshold.toFixed(2) +
       " (best net value inside your wrong-answer ceiling)"
-    : "No threshold keeps wrong answers inside your ceiling — strictest shown: " +
+    : "No threshold keeps wrong answers inside your ceiling. Strictest shown: " +
       rec.threshold.toFixed(2);
   $("coverageOut").value = (r.coverage * 100).toFixed(1);
 
@@ -462,15 +461,15 @@ function render() {
   box.innerHTML = "<b>" + out.verdict_text + "</b><br>" +
     (rec.qualifies
       ? "Best threshold inside your ceiling: <b>" + rec.threshold.toFixed(2) +
-        "</b> — net " + fmtMoney(rec.net_value_per_month) + "/month, " +
+        "</b>. Net value is " + fmtMoney(rec.net_value_per_month) + "/month with " +
         fmtNum(rec.wrong_answers_per_day, rec.wrong_answers_per_day < 10 ? 1 : 0) +
         " wrong answers/day (" + rec.false_hit_pct.toFixed(3) + "%)."
-      : "No threshold in 0.70–0.99 keeps wrong answers at or below " +
+      : "No threshold from 0.70 to 0.99 keeps wrong answers at or below " +
         cfg.max_false_hit_pct + "%. Even at 0.99 you would serve " +
         fmtNum(rec.wrong_answers_per_day, 1) + " wrong answers/day. " +
-        "Loosen the ceiling, improve your embeddings, or skip the cache.") +
+        "Loosen the ceiling or improve your embeddings. You could also skip the cache.") +
     "<br>Break-even: at threshold " + cfg.threshold.toFixed(3) +
-    " the cache pays for itself once near-duplicates reach <b>" +
+    " the cache pays for itself once repeat questions reach <b>" +
     (be === null ? "over 95% (never, in range)" : be.toFixed(1) + "%") +
     "</b> of queries (you set " + cfg.repeat_share_pct.toFixed(0) + "%).";
 
@@ -496,12 +495,12 @@ function render() {
   }).join("");
   var per100 = Math.round(r.hit_rate * 100);
   $("meaningBox").innerHTML = r.net_value_per_month > 0
-    ? "<b>Iska matlab hai:</b> har 100 sawaalon me se lagbhag <b>" + per100 +
-      " jawab yaad se mil jayenge</b>, AI ko dobara paisa nahi dena padega — isse har mahine <b>" +
-      fmtMoney(r.net_value_per_month) + " ki saaf bachat</b> hogi. Badle me roz lagbhag <b>" +
+    ? "<b>What this means:</b> about <b>" + per100 +
+      " of every 100 questions</b> can be answered from memory. You do not pay the AI again for those. That saves <b>" +
+      fmtMoney(r.net_value_per_month) + " every month</b> after all costs. The risk is about <b>" +
       fmtNum(r.wrong_answers_per_day, r.wrong_answers_per_day < 10 ? 1 : 0) +
-      " galat jawab</b> jaane ka risk hai, isliye neeche wala number (kitna milta-julta sawaal chalega) soch kar rakho."
-    : "<b>Iska matlab hai:</b> is hisaab me yaad se jawab dena <b>ghate ka sauda</b> hai — ya to dohraaye jaane wale sawaal bahut kam hain, ya galat jawab ki keemat bahut zyada hai. Aise me har baar AI se fresh jawab hi sahi rahega.";
+      " wrong answers a day</b>. Set the similarity cut off with care."
+    : "<b>What this means:</b> answering from memory <b>loses money</b> in these numbers. Repeat questions may be too few or a wrong answer may cost too much. A fresh AI answer each time is the safer choice here.";
 
   var tbody = $("sweepTable").querySelector("tbody");
   tbody.innerHTML = out.sweep.map(function (row) {
@@ -604,7 +603,7 @@ function reportText() {
     "Verdict: " + last.verdict_text,
     "",
     "Inputs: " + fmtNum(cfg.queries_per_day) + " queries/day, " +
-      cfg.repeat_share_pct + "% near-duplicates, threshold " +
+      cfg.repeat_share_pct + "% repeat questions, threshold " +
       cfg.threshold.toFixed(3) + ", LLM " + fmtMoney(cfg.llm_cost_per_query_usd) +
       "/query, embedding " + fmtMoney(cfg.embed_cost_per_query_usd) +
       "/query, wrong answer " + fmtMoney(cfg.wrong_answer_penalty_usd) + " each.",
@@ -621,7 +620,7 @@ function reportText() {
       r.baseline_latency_s.toFixed(2) + "s without cache",
     "Recommended threshold: " + rec.threshold.toFixed(2) +
       (rec.qualifies ? "" : " (strictest; nothing meets the ceiling)"),
-    "Break-even near-duplicate share: " +
+    "Break-even repeat share: " +
       (be === null ? "over 95%" : be.toFixed(1) + "%")
   ].join("\n");
 }
@@ -643,7 +642,7 @@ function copyText(text, okMsg) {
     ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta); ta.select();
     try { document.execCommand("copy"); done(); }
-    catch (e) { toast("Copy failed — select and copy manually."); }
+    catch (e) { toast("Copy failed. Select the text and copy it yourself."); }
     ta.remove();
   }
 }
@@ -688,7 +687,7 @@ $("btnShare").addEventListener("click", function () {
   var params = new URLSearchParams();
   FIELDS.forEach(function (k) { params.set(k, last.inputs[k]); });
   var url = location.origin + location.pathname + "?" + params.toString();
-  copyText(url, "Share link copied — it carries these exact inputs");
+  copyText(url, "Share link copied. It carries these exact inputs.");
 });
 $("btnJson").addEventListener("click", function () {
   download("cachehit-lab.json", JSON.stringify(last, null, 2), "application/json");
@@ -717,8 +716,8 @@ $("btnMd").addEventListener("click", function () {
         r.false_hit_pct.toFixed(3) + "% | " + fmtMoney(r.net_value_per_day) +
         " | " + fmtMoney(r.net_value_per_month) + " |";
     }).join("\n") +
-    "\n\nCoverage model: min(1, cache_entries / unique_topics_per_day) × " +
-    "(1 − exp(−ttl_hours/24)) = " + (last.result.coverage * 100).toFixed(1) +
+    "\n\nCoverage model: min(1, cache_entries / unique_topics_per_day) x " +
+    "(1 - exp(-ttl_hours/24)) = " + (last.result.coverage * 100).toFixed(1) +
     "% for these inputs.\n\nBuilt by Nikhil Kumar Jha, Software Engineer.\n";
   download("cachehit-lab-report.md", md, "text/markdown");
 });
@@ -753,7 +752,7 @@ $("btnCrossCheck").addEventListener("click", function () {
       (srv.result.hit_rate * 100).toFixed(2) + "%), cost with cache (" +
       fmtMoney(srv.result.cost_with_cache_per_day) + "/day) and net value (" +
       fmtMoney(srv.result.net_value_per_day) + "/day).";
-    toast(pass ? "Server cross-check passed" : "Server numbers differ — see below");
+    toast(pass ? "Server cross-check passed" : "Server numbers differ. See below.");
   }).catch(function (e) {
     box.textContent = "Could not reach the server API (" + e.message +
       "). The cross-check needs the deployed site; the numbers above are " +
